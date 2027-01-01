@@ -18,6 +18,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',       // ADMIN | DESIGNER | CLIENT
+        'is_active',
         'image',
     ];
 
@@ -31,14 +32,36 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password'          => 'hashed',
+            'is_active'         => 'boolean',
         ];
     }
 
     // ── Roles ──────────────────────────────────────────────────────────────
 
-    public function isAdmin(): bool    { return $this->role === 'ADMIN'; }
-    public function isDesigner(): bool { return $this->role === 'DESIGNER'; }
-    public function isClient(): bool   { return $this->role === 'CLIENT'; }
+    public function isAdmin(): bool    { return $this->role === 'ADMIN' || $this->hasRole('super_admin') || $this->hasRole('agency_admin'); }
+    public function isDesigner(): bool { return $this->role === 'DESIGNER' || $this->hasRole('designer'); }
+    public function isClient(): bool   { return $this->role === 'CLIENT' || $this->hasRole('client_admin') || $this->hasRole('client_reviewer'); }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class, 'user_roles')->withTimestamps();
+    }
+
+    public function hasRole(string $slug): bool
+    {
+        return $this->roles()->where('slug', $slug)->exists();
+    }
+
+    public function hasPermission(string $permissionSlug): bool
+    {
+        if ($this->role === 'ADMIN' || $this->hasRole('super_admin')) {
+            return true;
+        }
+
+        return $this->roles()
+            ->whereHas('permissions', fn ($q) => $q->where('slug', $permissionSlug))
+            ->exists();
+    }
 
     // ── Relationships ───────────────────────────────────────────────────────
 

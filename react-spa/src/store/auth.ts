@@ -10,6 +10,7 @@ interface AuthState {
   register: (data: { name: string; email: string; password: string; role?: string }) => Promise<void>
   logout: () => Promise<void>
   loadUser: () => Promise<void>
+  setUser: (user: User) => void
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -19,14 +20,16 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   login: async (email, password) => {
     const { data } = await authApi.login(email, password)
-    localStorage.setItem('token', data.token)
-    set({ user: data.user, token: data.token })
+    const payload = data.data
+    localStorage.setItem('token', payload.token)
+    set({ user: payload.user, token: payload.token })
   },
 
   register: async (formData) => {
     const { data } = await authApi.register(formData)
-    localStorage.setItem('token', data.token)
-    set({ user: data.user, token: data.token })
+    const payload = data.data
+    localStorage.setItem('token', payload.token)
+    set({ user: payload.user, token: payload.token })
   },
 
   logout: async () => {
@@ -41,10 +44,12 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ loading: true })
     try {
       const { data } = await authApi.me()
-      set({ user: data, token, loading: false })
+      set({ user: data.data, token, loading: false })
     } catch {
       localStorage.removeItem('token')
       set({ user: null, token: null, loading: false })
     }
   },
+
+  setUser: (user) => set({ user }),
 }))

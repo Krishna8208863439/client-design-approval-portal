@@ -44,9 +44,18 @@ php artisan test
 ```
 
 ## API base URL
-`http://localhost:8000/api`
+`http://localhost:8000/api/v1`
+
+Health check: `GET /api/v1/health`
 
 All protected routes require `Authorization: Bearer <token>` header.
+
+## Authentication Flow (React SPA + Sanctum)
+1. Client submits credentials to `POST /api/v1/auth/login` (rate-limited: 10 req/min).
+2. Laravel verifies password hash and `is_active` status, revokes prior tokens, and issues a Sanctum personal access token.
+3. React SPA stores the token in memory/session and sends `Authorization: Bearer <token>` on subsequent requests.
+4. `POST /api/v1/auth/logout` revokes the current token; `GET /api/v1/auth/me` returns the authenticated user with roles/permissions.
+5. Password reset uses `POST /api/v1/auth/forgot-password` and `POST /api/v1/auth/reset-password` with single-use, 60-minute expiring tokens.
 
 ## Key endpoints
 | Method | Path | Description |
@@ -65,4 +74,24 @@ All protected routes require `Authorization: Bearer <token>` header.
 | GET/POST | /api/designs/{id}/annotations | Annotations |
 | GET | /api/notifications | Notifications |
 | PATCH | /api/notifications/read-all | Mark all read |
-| GET | /api/dashboard/stats | Dashboard stats |
+| GET | /api/v1/dashboard/stats | Dashboard stats |
+| GET/POST | /api/v1/clients | List (paginated/filtered) & create clients |
+| GET/PATCH | /api/v1/clients/{id} | Client detail & update |
+| POST | /api/v1/clients/{id}/deactivate | Safe client deactivation |
+| GET | /api/v1/clients/{id}/projects | Paginated client project history |
+| GET | /api/v1/clients/{id}/approval-summary | Client approval status counts |
+| GET/POST | /api/v1/clients/{id}/users/invite | List & invite client users |
+| GET/POST | /api/v1/projects | List (paginated/filtered) & create projects |
+| POST | /api/v1/projects/{id}/archive | Archive project |
+| POST/DELETE | /api/v1/projects/{id}/members | Assign & remove project members |
+| GET/POST | /api/v1/projects/{id}/files | Project file metadata |
+| GET | /api/v1/projects/{id}/progress-summary | Project design approval progress |
+| POST | /api/v1/designs | Upload design (private storage, v1) |
+| POST | /api/v1/designs/bulk | Bulk upload designs with partial failure report |
+| GET | /api/v1/designs/files/{file}/signed-url | Generate short-lived signed download URL |
+| POST | /api/v1/designs/{id}/submit-internal | Submit design for internal review |
+| POST | /api/v1/designs/{id}/submit-client | Submit design for client approval |
+| POST | /api/v1/designs/{id}/approve | Approve exact design version |
+| POST | /api/v1/designs/{id}/request-changes | Request changes with reason |
+| POST | /api/v1/designs/{id}/reject | Reject design with reason |
+| GET | /api/v1/approvals/pending | List pending approval requests |

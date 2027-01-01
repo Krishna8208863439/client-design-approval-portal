@@ -1,25 +1,53 @@
 import api from './client'
-import type { Design, DesignStatus } from '@/types'
+import type { ApiEnvelope } from './auth'
 
-export const getDesign    = (id: number) => api.get<Design>(`/api/designs/${id}`)
-export const deleteDesign = (id: number) => api.delete(`/api/designs/${id}`)
+export interface DesignDetailItem {
+  id: number
+  design_code: string | null
+  title: string
+  description: string | null
+  status: string
+  current_version_number: number
+  project_id: number
+  project?: { id: number; name: string }
+  created_at: string
+}
 
-export const uploadDesign = (data: FormData) =>
-  api.post<Design>('/api/designs', data, { headers: { 'Content-Type': 'multipart/form-data' } })
+export const uploadDesign = (
+  formData: FormData,
+  onProgress?: (percent: number) => void
+) =>
+  api.post<ApiEnvelope<{ id: number; design_code: string; current_version_number: number; file_id: number }>>(
+    '/api/v1/designs',
+    formData,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress: (evt) => {
+        if (onProgress && evt.total) {
+          onProgress(Math.round((evt.loaded * 100) / evt.total))
+        }
+      },
+    }
+  )
 
-export const updateStatus = (id: number, status: DesignStatus) =>
-  api.patch<Design>(`/api/designs/${id}/status`, { status })
+export const bulkUploadDesigns = (
+  formData: FormData,
+  onProgress?: (percent: number) => void
+) =>
+  api.post<ApiEnvelope<{
+    uploaded: Array<{ index: number; design_id: number; design_code: string; version: number }>
+    failed: Array<{ index: number; name: string; error: string }>
+  }>>('/api/v1/designs/bulk', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    onUploadProgress: (evt) => {
+      if (onProgress && evt.total) {
+        onProgress(Math.round((evt.loaded * 100) / evt.total))
+      }
+    },
+  })
 
-export const postComment  = (id: number, content: string) =>
-  api.post(`/api/designs/${id}/comments`, { content })
+export const getDesign = (id: number | string) =>
+  api.get<ApiEnvelope<DesignDetailItem>>(`/api/v1/designs/${id}`)
 
-export const uploadRevision = (id: number, data: FormData) =>
-  api.post<Design>(`/api/designs/${id}/revision`, data, { headers: { 'Content-Type': 'multipart/form-data' } })
-
-export const getAnnotations  = (id: number) => api.get(`/api/designs/${id}/annotations`)
-export const postAnnotation  = (id: number, data: { x: number; y: number; width?: number; height?: number; content: string }) =>
-  api.post(`/api/designs/${id}/annotations`, data)
-export const updateAnnotation = (designId: number, annotationId: number, data: { content?: string; resolved?: boolean }) =>
-  api.patch(`/api/designs/${designId}/annotations/${annotationId}`, data)
-export const deleteAnnotation = (designId: number, annotationId: number) =>
-  api.delete(`/api/designs/${designId}/annotations/${annotationId}`)
+export const getSignedDownloadUrl = (fileId: number | string) =>
+  api.get<ApiEnvelope<{ url: string; expires_at: string }>>(`/api/v1/designs/files/${fileId}/signed-url`)
